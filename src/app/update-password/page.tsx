@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { getSupabaseBrowserClient } from '@/api-client/getSupabaseBrowserClient';
+import { ApiError } from '@/api-client/apiClient';
+import { updatePassword } from '@/api-client/auth/authApi';
+import { MAP_PAGE } from '@/constants/pages';
 import { Input } from '@heroui/input';
 import { Button } from '@heroui/button';
 import { Form } from '@heroui/form';
@@ -14,16 +16,14 @@ export default function UpdatePasswordPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        const supabase = getSupabaseBrowserClient();
         setIsSending(true);
-        const { error } = await supabase.auth.updateUser({ password });
-        setIsSending(false);
-
-        if (error) {
-            setStatus(error.message);
-        } else {
-            setStatus('Пароль успешно обновлён! Перенаправляем...');
-            setTimeout(() => (window.location.href = '/login'), 2000);
+        try {
+            await updatePassword(password);
+            window.location.assign(MAP_PAGE);
+        } catch (error) {
+            const message = error instanceof ApiError && (error.data as { error?: string })?.error;
+            setStatus(message || 'Не удалось обновить пароль. Попробуйте ещё раз.');
+            setIsSending(false);
         }
     };
 

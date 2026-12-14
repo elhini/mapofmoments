@@ -22,6 +22,14 @@ export async function logout() {
     return api.post('api/logout', {});
 }
 
+export async function requestPasswordReset(email: string) {
+    return api.post('api/reset-password', { email });
+}
+
+export async function updatePassword(password: string) {
+    return api.post('api/update-password', { password });
+}
+
 export async function me() {
     return api.get<User>('api/users/me');
 }

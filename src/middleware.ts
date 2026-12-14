@@ -1,46 +1,56 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { getSupabaseServiceClient } from '@/app/api/getSupabaseServiceClient';
-import { getToken, handleUnauthorizedRequest } from '@/app/api/authUtils';
+import {
+    authCallbackPath,
+    getAuthOrigin,
+    getBearerToken,
+    redirectAfterAuth,
+} from '@/app/api/authUtils';
+import { createRequestAuth } from '@/app/api/createRequestAuth';
 import { MAP_PAGE } from '@/constants/pages';
 
 export const config = { matcher: ['/((?!_next|favicon.ico|static).*)'] };
 
 const authStartPages = ['/register', '/login'];
 
-const authProcessPages = ['/verify-email', '/auth-callback', '/reset-password', '/update-password'];
-const authProcessRoutes = ['/api/login', '/api/register', '/api/auth-callback'];
-
-const publicPaths = ['/', ...authProcessRoutes, ...authProcessPages, '/about'];
+const publicAuthWrites = ['/api/login', '/api/register', '/api/logout', '/api/reset-password'];
+const authWriteRoutes = [...publicAuthWrites, '/api/update-password'];
+const publicPaths = [
+    '/',
+    '/about',
+    '/verify-email',
+    '/reset-password',
+    authCallbackPath,
+    '/api/auth/google',
+    ...publicAuthWrites,
+];
 const sharedPaths = ['/share', '/api/moments/shared', '/api/images/shared'];
 
 export async function middleware(req: NextRequest) {
-    const isPublicPath = publicPaths.includes(req.nextUrl.pathname);
-    const isSharedPath = sharedPaths.some((p) => req.nextUrl.pathname.startsWith(p));
-    // Pass through if public or shared
+    const { pathname } = req.nextUrl;
+    const requestOrigin = req.headers.get('Origin');
+    if (
+        req.method === 'POST' &&
+        authWriteRoutes.includes(pathname) &&
+        requestOrigin &&
+        requestOrigin !== getAuthOrigin(req)
+    ) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const isPublicPath = publicPaths.includes(pathname);
+    const isSharedPath = sharedPaths.some(
+        (path) => pathname === path || pathname.startsWith(`${path}/`),
+    );
     if (isPublicPath || isSharedPath) return NextResponse.next();
 
-    const token = getToken(req);
-    const isAuthStart = authStartPages.includes(req.nextUrl.pathname);
+    const isAuthStart = authStartPages.includes(pathname);
+    const { supabase, respond } = createRequestAuth(req);
+    const { data, error } = await supabase.auth.getUser(getBearerToken(req));
+    const signedIn = !error && Boolean(data.user?.id);
+    if (!signedIn && !isAuthStart) return respond(redirectAfterAuth(req, '/login'));
+    if (signedIn && isAuthStart) return respond(redirectAfterAuth(req, MAP_PAGE));
 
-    // Check token existence
-    if (!token) {
-        if (isAuthStart) return NextResponse.next();
-        return handleUnauthorizedRequest(req.url);
-    }
-
-    // Check token validity
-    const supabase = getSupabaseServiceClient();
-    const { error } = await supabase.auth.getUser(token);
-    if (error) {
-        if (isAuthStart) return NextResponse.next();
-        return handleUnauthorizedRequest(req.url);
-    }
-
-    // Redirect to /map if just authenticated
-    if (isAuthStart) return NextResponse.redirect(new URL(MAP_PAGE, req.url));
-
-    // Pass through if already authenticated
-    return NextResponse.next();
+    return respond(NextResponse.next({ request: { headers: req.headers } }));
 }

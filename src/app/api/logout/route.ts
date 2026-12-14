@@ -1,17 +1,16 @@
 import type { NextRequest } from 'next/server';
-import { SUPABASE_COOKIE_KEY } from '@/app/api/authUtils';
-import { getSupabaseServiceClient } from '@/app/api/getSupabaseServiceClient';
 import { NextResponse } from 'next/server';
 
+import { redirectAfterAuth } from '@/app/api/authUtils';
+import { createRequestAuth } from '@/app/api/createRequestAuth';
+
 export async function POST(req: NextRequest) {
-    const supabase = getSupabaseServiceClient();
-    const { error } = await supabase.auth.signOut();
+    const { supabase, respond } = createRequestAuth(req);
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
 
     if (error) {
-        return NextResponse.json({ error: error.message }, { status: 401 });
+        return respond(NextResponse.json({ error: error.message }, { status: 401 }));
     }
 
-    const response = NextResponse.redirect(new URL('/login', req.url), 303);
-    response.cookies.delete(SUPABASE_COOKIE_KEY);
-    return response;
+    return respond(redirectAfterAuth(req, '/login'));
 }
