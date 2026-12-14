@@ -54,7 +54,7 @@ function createDatabase() {
     // Apply query filters to rows so tests verify authorization effects, not call order.
     class Query {
         private operation: Operation = 'select';
-        private filters: [keyof Row, unknown][] = [];
+        private filters: ((row: Row) => boolean)[] = [];
         private inserted: Row | undefined;
         private countRequested = false;
 
@@ -66,7 +66,12 @@ function createDatabase() {
         }
 
         eq(column: keyof Row, value: unknown) {
-            this.filters.push([column, value]);
+            this.filters.push((row) => row[column] === value);
+            return this;
+        }
+
+        in(column: keyof Row, values: unknown[]) {
+            this.filters.push((row) => values.includes(row[column]));
             return this;
         }
 
@@ -86,7 +91,7 @@ function createDatabase() {
                 return { data: null, error: { message: 'Database unavailable' }, count: null };
             }
             let matched = rows[this.table].filter((row) =>
-                this.filters.every(([column, value]) => row[column] === value),
+                this.filters.every((filter) => filter(row)),
             );
             if (this.operation === 'insert' && this.inserted) {
                 rows[this.table].push(this.inserted);
@@ -220,15 +225,27 @@ describe('image deletion authorization', () => {
         const response = await deleteImage(deleteRequest(), imageParams('my-moment', 'my-image'));
 
         expect(response.status).toBe(500);
+        expect(db.rows.moment_images.map((row) => row.id)).toEqual(['my-image', 'their-image']);
         expect(db.storage.remove).not.toHaveBeenCalled();
     });
 
-    it('does not remove foreign files referenced by owned rows in a bulk deletion', async () => {
-        db.rows.moment_images[0].storage_path = 'them/their-moment/image.png';
+    it('keeps every image and the parent moment when a path fails validation', async () => {
+        db.rows.moment_images.push({
+            id: 'legacy-image',
+            user_id: 'me',
+            moment_id: 'my-moment',
+            storage_path: 'legacy/image.png',
+        });
 
-        const result = await deleteImages('my-moment', 'me');
+        const response = await deleteMoment(deleteRequest(), momentParams('my-moment'));
 
-        expect(result.error).toBeTruthy();
+        expect(response.status).toBe(500);
+        expect(db.rows.moment_images.map((row) => row.id)).toEqual([
+            'my-image',
+            'their-image',
+            'legacy-image',
+        ]);
+        expect(db.rows.moments.map((row) => row.id)).toContain('my-moment');
         expect(db.storage.remove).not.toHaveBeenCalled();
     });
 });
