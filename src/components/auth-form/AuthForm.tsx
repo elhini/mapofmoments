@@ -66,10 +66,18 @@ export const AuthForm: React.FC<AuthFormComponentProps> = ({ mode, callbackFaile
             <div className="mt-4 w-full text-center text-sm text-gray-600">
                 {mode === 'login' ? (
                     <>
-                        Нет аккаунта?{' '}
-                        <Link href="/register" className="text-sm">
-                            Зарегистрироваться
-                        </Link>
+                        <div>
+                            Нет аккаунта?{' '}
+                            <Link href="/register" className="text-sm">
+                                Зарегистрироваться
+                            </Link>
+                        </div>
+                        <div className="mt-1">
+                            Забыли пароль?{' '}
+                            <Link href="/reset-password" className="text-sm">
+                                Сбросить
+                            </Link>
+                        </div>
                     </>
                 ) : (
                     <>
@@ -80,12 +88,6 @@ export const AuthForm: React.FC<AuthFormComponentProps> = ({ mode, callbackFaile
                     </>
                 )}
             </div>
-
-            {mode === 'login' && (
-                <Link href="/reset-password" className="text-sm">
-                    Забыли пароль?
-                </Link>
-            )}
 
             <AuthWithGoogle />
         </Form>
