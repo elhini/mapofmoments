@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { getSupabaseServiceClient } from '@/app/api/getSupabaseServiceClient';
 import { getCurrentUser } from '@/app/api/authUtils';
+import { getOwnedMoment } from '@/app/api/moments/getOwnedMoment';
 import { buildLocationString } from '@/app/api/coordUtils';
 import { upsertTags } from '@/app/api/tags/upsertTags';
 import { deleteImages } from '@/app/api/moments/[id]/images/[image_id]/deleteImages';
@@ -53,7 +54,14 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
 export async function DELETE(req: NextRequest, context: { params: Promise<{ id: string }> }) {
     const supabase = getSupabaseServiceClient();
     const user = await getCurrentUser(req);
+    if (!user.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
     const momentId = (await context.params).id;
+    const { data: moment, error: momentError } = await getOwnedMoment(momentId, user.id);
+    if (momentError) {
+        return NextResponse.json({ error: momentError.message }, { status: 500 });
+    }
+    if (!moment) return NextResponse.json({ error: 'Moment not found' }, { status: 404 });
 
     const { error: imagesError } = await deleteImages(momentId, user.id);
     if (imagesError) {
