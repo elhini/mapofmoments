@@ -4,6 +4,7 @@ import { getSupabaseServiceClient } from '@/app/api/getSupabaseServiceClient';
 import { getCurrentUser } from '@/app/api/authUtils';
 import { buildLocationString } from '@/app/api/coordUtils';
 import { upsertTags } from '@/app/api/tags/upsertTags';
+import { validateMomentTags } from '@/app/api/tags/validateMomentTags';
 
 import type { Moment } from '@/types/moment';
 
@@ -11,12 +12,17 @@ import type { Moment } from '@/types/moment';
 export async function POST(req: NextRequest) {
     const supabase = getSupabaseServiceClient();
     const user = await getCurrentUser(req);
+    if (!user.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body: Moment = await req.json();
     const { title, description, date, not_exact_date, location } = body;
     if (!title || !location?.coordinates) {
         return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
     }
+
+    const tagError = await validateMomentTags(supabase, user.id, body.tags);
+    if (tagError)
+        return NextResponse.json({ error: tagError.message }, { status: tagError.status });
 
     const { data, error } = await supabase
         .from('moments')
