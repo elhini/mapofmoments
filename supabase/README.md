@@ -10,6 +10,27 @@ Run `supabase link` to connect to your project
 
 Run `supabase db push` to apply all migrations to the remote database
 
-All applied migrations: https://supabase.com/dashboard/project/mduigtlmzuzjcaezvhpn/database/migrations
+Review applied migrations in your project's Supabase dashboard.
 
 Alternatively, you can copy the content of the migration files and run them directly in the Supabase SQL editor.
+
+## Scheduled activity check
+
+Schedule [the keepalive script](../scripts/supabase-keepalive.sh) with cron to send a lightweight, read-only request to the Supabase REST API.
+
+Store `request.conf` outside the web root and repository with file mode `600`. Replace `<project-ref>` and `<anon-key>` with your project reference and legacy Supabase `anon` key. The request is subject to row-level security.
+
+```ini
+url = "https://<project-ref>.supabase.co/rest/v1/moments?select=id&limit=1"
+header = "apikey: <anon-key>"
+header = "Authorization: Bearer <anon-key>"
+proto = "=https"
+```
+
+To run the script manually from the repository root:
+
+```sh
+sh scripts/supabase-keepalive.sh /path/to/private/request.conf
+```
+
+This activity can help prevent Free-plan pausing, but Supabase does not guarantee that a particular request frequency will prevent it. See [Project Pausing](https://supabase.com/docs/guides/platform/free-project-pausing).
