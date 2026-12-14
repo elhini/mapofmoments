@@ -1,28 +1,25 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { getSupabaseServiceClient } from '@/app/api/getSupabaseServiceClient';
-import { handleAuthorizedRequest } from '@/app/api/authUtils';
+import { authCallbackPath, getAuthOrigin, redirectAfterAuth } from '@/app/api/authUtils';
+import { createRequestAuth } from '@/app/api/createRequestAuth';
+import { MAP_PAGE } from '@/constants/pages';
 
 // api/register
 export async function POST(req: NextRequest) {
-    const { email, password } = await req.json();
-    if (!email || !password) {
+    const body = await req.json().catch(() => null);
+    const { email, password } = body ?? {};
+    if (typeof email !== 'string' || !email || typeof password !== 'string' || !password) {
         return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 
-    const supabase = getSupabaseServiceClient();
-    const emailRedirectTo = new URL('/auth-callback', req.url).toString();
+    const { supabase, respond } = createRequestAuth(req);
+    const emailRedirectTo = new URL(authCallbackPath, getAuthOrigin(req)).toString();
     const params = { email, password, options: { emailRedirectTo } };
     const { data, error } = await supabase.auth.signUp(params);
 
     if (error) {
-        return NextResponse.json({ error: error.message }, { status: 401 });
+        return respond(NextResponse.json({ error: error.message }, { status: 401 }));
     }
 
-    const accessToken = data?.session?.access_token;
-    if (!accessToken) {
-        // Registration may require email confirmation, so `session` may be null
-        return NextResponse.redirect(new URL('/verify-email', req.url), 303);
-    }
-    return handleAuthorizedRequest(accessToken, req.url);
+    return respond(redirectAfterAuth(req, data.session ? MAP_PAGE : '/verify-email'));
 }

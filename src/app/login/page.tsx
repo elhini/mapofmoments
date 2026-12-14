@@ -6,6 +6,11 @@ import { baseMetadata } from '@/app/metadata';
 
 export const metadata: Metadata = { ...baseMetadata, title: 'Вход в Map of Moments' };
 
-export default function LoginPage() {
-    return <AuthForm mode="login" />;
+export default async function LoginPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ authError?: string }>;
+}) {
+    const { authError } = await searchParams;
+    return <AuthForm mode="login" callbackFailed={authError === '1'} />;
 }

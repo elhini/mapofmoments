@@ -14,9 +14,10 @@ import { AuthWithGoogle } from '@/components/auth-form/AuthWithGoogle';
 
 interface AuthFormComponentProps {
     mode: AuthFormMode;
+    callbackFailed?: boolean;
 }
 
-export const AuthForm: React.FC<AuthFormComponentProps> = ({ mode }) => {
+export const AuthForm: React.FC<AuthFormComponentProps> = ({ mode, callbackFailed }) => {
     const {
         formData,
         validationErrors,
@@ -56,15 +57,27 @@ export const AuthForm: React.FC<AuthFormComponentProps> = ({ mode }) => {
                 {submitText}
             </Button>
 
-            {submitErrorText && <ErrorAlert title={submitErrorText} />}
+            {submitErrorText ? (
+                <ErrorAlert title={submitErrorText} />
+            ) : callbackFailed ? (
+                <ErrorAlert title="Не удалось завершить вход. Попробуйте ещё раз в этом браузере." />
+            ) : null}
 
             <div className="mt-4 w-full text-center text-sm text-gray-600">
                 {mode === 'login' ? (
                     <>
-                        Нет аккаунта?{' '}
-                        <Link href="/register" className="text-sm">
-                            Зарегистрироваться
-                        </Link>
+                        <div>
+                            Нет аккаунта?{' '}
+                            <Link href="/register" className="text-sm">
+                                Зарегистрироваться
+                            </Link>
+                        </div>
+                        <div className="mt-1">
+                            Забыли пароль?{' '}
+                            <Link href="/reset-password" className="text-sm">
+                                Сбросить
+                            </Link>
+                        </div>
                     </>
                 ) : (
                     <>

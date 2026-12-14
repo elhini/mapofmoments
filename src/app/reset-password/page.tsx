@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { getSupabaseBrowserClient } from '@/api-client/getSupabaseBrowserClient';
+import { ApiError } from '@/api-client/apiClient';
+import { requestPasswordReset } from '@/api-client/auth/authApi';
 import { Input } from '@heroui/input';
 import { Button } from '@heroui/button';
 import { Form } from '@heroui/form';
@@ -14,17 +15,15 @@ export default function ResetPasswordPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        const supabase = getSupabaseBrowserClient();
         setIsSending(true);
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/update-password`,
-        });
-        setIsSending(false);
-
-        if (error) {
-            setStatus(error.message);
-        } else {
-            setStatus('Письмо для сброса пароля отправлено!');
+        try {
+            await requestPasswordReset(email);
+            setStatus('Проверьте почту и откройте ссылку для сброса пароля в этом браузере.');
+        } catch (error) {
+            const message = error instanceof ApiError && (error.data as { error?: string })?.error;
+            setStatus(message || 'Не удалось отправить письмо. Попробуйте ещё раз.');
+        } finally {
+            setIsSending(false);
         }
     };
 
